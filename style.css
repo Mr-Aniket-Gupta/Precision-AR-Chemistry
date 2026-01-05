@@ -1,0 +1,446 @@
+ * {
+     box-sizing: border-box;
+ }
+
+ body {
+     margin: 0;
+     overflow: hidden;
+     background: linear-gradient(135deg, #0a0e27 0%, #0d1b2a 100%);
+     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+ }
+
+ /* Camera Layer */
+ #webcam {
+     position: absolute;
+     top: 0;
+     left: 0;
+     width: 100vw;
+     height: 100vh;
+     object-fit: cover;
+     transform: scaleX(-1);
+     opacity: 0.6;
+     z-index: 0;
+ }
+
+ /* 3D Canvas */
+ #canvas-container {
+     position: absolute;
+     inset: 0;
+     z-index: 1;
+     pointer-events: none;
+ }
+
+ /* UI: Periodic Table Container */
+ #table-wrapper {
+     position: absolute;
+     top: 15px;
+     left: 50%;
+     transform: translateX(-50%);
+     width: 96%;
+     max-width: 1400px;
+     height: 55vh;
+     overflow-y: auto;
+     z-index: 10;
+     background: rgba(10, 14, 39, 0.95);
+     border-radius: 15px;
+     padding: 15px;
+     border: 2px solid rgba(0, 255, 255, 0.4);
+     box-shadow: 0 0 30px rgba(0, 255, 255, 0.15), inset 0 0 20px rgba(0, 255, 255, 0.05);
+     scrollbar-width: thin;
+     scrollbar-color: #0ff #000;
+ }
+
+ #table-wrapper::-webkit-scrollbar {
+     width: 8px;
+ }
+
+ #table-wrapper::-webkit-scrollbar-track {
+     background: rgba(0, 0, 0, 0.5);
+ }
+
+ #table-wrapper::-webkit-scrollbar-thumb {
+     background: #0ff;
+     border-radius: 4px;
+ }
+
+ /* Title */
+ #table-title {
+     text-align: center;
+     color: #0ff;
+     font-size: 1.3rem;
+     font-weight: bold;
+     margin-bottom: 12px;
+     text-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+ }
+
+ /* CSS Grid for Periodic Table Logic */
+ #periodic-grid {
+     display: grid;
+     grid-template-columns: repeat(auto-fit, minmax(45px, 1fr));
+     gap: 5px;
+     max-width: 1350px;
+     margin: 0 auto;
+ }
+
+ .element-card {
+     aspect-ratio: 1;
+     background: linear-gradient(135deg, rgba(10, 30, 60, 0.9), rgba(20, 50, 80, 0.9));
+     border: 1.5px solid rgba(255, 255, 255, 0.2);
+     display: flex;
+     flex-direction: column;
+     justify-content: center;
+     align-items: center;
+     color: white;
+     border-radius: 8px;
+     cursor: grab;
+     user-select: none;
+     transition: all 0.15s ease;
+     pointer-events: auto;
+     position: relative;
+     overflow: hidden;
+ }
+
+ .element-card:hover:not(.disabled) {
+     background: linear-gradient(135deg, rgba(20, 50, 80, 1), rgba(30, 70, 100, 1));
+     border-color: rgba(0, 255, 255, 0.6);
+     transform: translateY(-2px);
+ }
+
+ /* Highlight Class (Added by JS when Hand is near) */
+ .element-card.hover-target {
+     background: linear-gradient(135deg, #0ff, #00dddd);
+     color: #000;
+     box-shadow: 0 0 20px rgba(0, 255, 255, 0.8), inset 0 0 10px rgba(255, 255, 255, 0.2);
+     transform: scale(1.15);
+     z-index: 100;
+     border-color: #fff;
+     cursor: grabbing;
+ }
+
+ /* Disabled state while dragging */
+ .element-card.disabled {
+     opacity: 0.3;
+     pointer-events: none;
+     cursor: default;
+ }
+
+ .symbol {
+     font-size: 1rem;
+     font-weight: bold;
+     letter-spacing: 1px;
+ }
+
+ .number {
+     font-size: 0.55rem;
+     opacity: 0.8;
+     position: absolute;
+     top: 3px;
+     left: 3px;
+     font-weight: 600;
+ }
+
+ .name {
+     font-size: 0.35rem;
+     display: none;
+     margin-top: 2px;
+     opacity: 0.7;
+ }
+
+ /* Spacer for gaps in table */
+ .spacer {
+     pointer-events: none;
+ }
+
+ /* Hand Cursor */
+ #hand-cursor {
+     position: absolute;
+     width: 22px;
+     height: 22px;
+     border: 3px solid #0ff;
+     border-radius: 50%;
+     transform: translate(-50%, -50%);
+     z-index: 999;
+     pointer-events: none;
+     transition: all 0.08s ease-out;
+     box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+ }
+
+ #hand-cursor.pinching {
+     background: #0ff;
+     width: 16px;
+     height: 16px;
+     box-shadow: 0 0 15px rgba(0, 255, 255, 0.8);
+ }
+
+ /* Mixing Zone */
+ #mixing-zone {
+     position: absolute;
+     bottom: 25px;
+     left: 50%;
+     transform: translateX(-50%);
+     width: 350px;
+     height: 180px;
+     background: linear-gradient(135deg, rgba(0, 20, 50, 0.95), rgba(0, 40, 80, 0.95));
+     border: 2.5px solid rgba(0, 255, 255, 0.5);
+     border-radius: 25px;
+     z-index: 10;
+     display: flex;
+     flex-direction: column;
+     align-items: center;
+     justify-content: flex-start;
+     padding-top: 15px;
+     color: #0ff;
+     box-shadow: 0 0 40px rgba(0, 255, 255, 0.25), inset 0 0 20px rgba(0, 255, 255, 0.08);
+     transition: all 0.3s ease;
+ }
+
+ #mixing-zone:hover {
+     box-shadow: 0 0 50px rgba(0, 255, 255, 0.35), inset 0 0 25px rgba(0, 255, 255, 0.12);
+     border-color: rgba(0, 255, 255, 0.7);
+ }
+
+ #mixing-zone.active {
+     background: linear-gradient(135deg, rgba(0, 50, 80, 0.98), rgba(0, 70, 120, 0.98));
+     border-color: rgba(0, 255, 200, 0.8);
+ }
+
+ #mixing-zone-title {
+     font-size: 1rem;
+     font-weight: bold;
+     margin-bottom: 8px;
+ }
+
+ #mix-list {
+     font-size: 1.4rem;
+     color: #00ffff;
+     font-weight: 600;
+     letter-spacing: 2px;
+     text-shadow: 0 0 8px rgba(0, 255, 255, 0.4);
+     min-height: 25px;
+     display: flex;
+     align-items: center;
+ }
+
+ #reaction-msg {
+     color: #0f0;
+     font-size: 1rem;
+     margin-top: 8px;
+     display: none;
+     font-weight: bold;
+     text-shadow: 0 0 8px rgba(0, 255, 0, 0.4);
+     animation: pulse 0.5s ease;
+ }
+
+ @keyframes pulse {
+
+     0%,
+     100% {
+         transform: scale(1);
+     }
+
+     50% {
+         transform: scale(1.1);
+     }
+ }
+
+ #mix-instructions {
+     margin-top: auto;
+     margin-bottom: 10px;
+     font-size: 0.75rem;
+     color: #aaa;
+     text-align: center;
+     line-height: 1.4;
+ }
+
+ /* Loading */
+ #loader {
+     position: absolute;
+     inset: 0;
+     background: linear-gradient(135deg, #000, #0a1f2e);
+     color: #0ff;
+     display: flex;
+     flex-direction: column;
+     justify-content: center;
+     align-items: center;
+     z-index: 2000;
+     font-family: 'Courier New', monospace;
+     gap: 20px;
+ }
+
+ #loader h1 {
+     font-size: 2rem;
+     margin: 0;
+     text-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+ }
+
+ #loader p {
+     margin: 0;
+     font-size: 1.1rem;
+     opacity: 0.8;
+ }
+
+ .loader-spinner {
+     width: 40px;
+     height: 40px;
+     border: 3px solid rgba(0, 255, 255, 0.3);
+     border-top-color: #0ff;
+     border-radius: 50%;
+     animation: spin 1s linear infinite;
+ }
+
+ @keyframes spin {
+     to {
+         transform: rotate(360deg);
+     }
+ }
+
+ /* Output Display Mode */
+ #output-mode {
+     position: absolute;
+     inset: 0;
+     background: rgba(0, 0, 0, 0.95);
+     z-index: 1500;
+     display: none;
+     flex-direction: column;
+     justify-content: center;
+     align-items: center;
+     backdrop-filter: blur(10px);
+ }
+
+ #output-mode.active {
+     display: flex;
+ }
+
+ #molecule-details {
+     position: absolute;
+     top: 50px;
+     left: 50%;
+     transform: translateX(-50%);
+     background: linear-gradient(135deg, rgba(0, 40, 80, 0.95), rgba(0, 60, 120, 0.95));
+     border: 3px solid #0ff;
+     border-radius: 20px;
+     padding: 30px 50px;
+     color: white;
+     text-align: center;
+     box-shadow: 0 0 50px rgba(0, 255, 255, 0.4);
+     min-width: 400px;
+ }
+
+ #molecule-details h2 {
+     color: #0ff;
+     font-size: 2.5rem;
+     margin: 0 0 10px 0;
+     text-shadow: 0 0 20px rgba(0, 255, 255, 0.6);
+ }
+
+ #molecule-details .formula {
+     font-size: 3rem;
+     font-weight: bold;
+     color: #fff;
+     margin: 20px 0;
+     text-shadow: 0 0 15px rgba(255, 255, 255, 0.4);
+ }
+
+ #molecule-details .properties {
+     margin-top: 20px;
+     font-size: 1.1rem;
+     line-height: 1.8;
+     color: #ccc;
+ }
+
+ #molecule-details .property-row {
+     display: flex;
+     justify-content: space-between;
+     padding: 5px 0;
+     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+ }
+
+ #exit-hint {
+     position: absolute;
+     bottom: 30px;
+     left: 50%;
+     transform: translateX(-50%);
+     background: rgba(0, 255, 255, 0.2);
+     border: 2px solid #0ff;
+     border-radius: 15px;
+     padding: 15px 30px;
+     color: #0ff;
+     font-size: 1.2rem;
+     font-weight: bold;
+     animation: pulse-hint 2s infinite;
+ }
+
+ @keyframes pulse-hint {
+     0%,
+     100% {
+         transform: translateX(-50%) scale(1);
+     }
+
+     50% {
+         transform: translateX(-50%) scale(1.05);
+     }
+ }
+
+ #gesture-hints {
+     position: absolute;
+     top: 15px;
+     right: 20px;
+     background: rgba(0, 20, 50, 0.9);
+     border: 2px solid #0ff;
+     border-radius: 10px;
+     padding: 15px;
+     color: #0ff;
+     z-index: 100;
+     font-size: 0.9rem;
+     line-height: 1.6;
+ }
+
+ #gesture-hints .gesture-item {
+     margin: 5px 0;
+     display: flex;
+     align-items: center;
+     gap: 10px;
+ }
+
+ .table-hidden {
+     display: none !important;
+ }
+
+ /* Responsive Design */
+ @media (max-width: 768px) {
+     #table-wrapper {
+         height: 45vh;
+         padding: 10px;
+     }
+
+     #periodic-grid {
+         grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+     }
+
+     .element-card {
+         border-radius: 6px;
+     }
+
+     .symbol {
+         font-size: 0.85rem;
+     }
+
+     #mixing-zone {
+         width: 300px;
+         height: 160px;
+         bottom: 15px;
+     }
+
+     #molecule-details {
+         min-width: 90%;
+         padding: 20px 30px;
+     }
+
+     #molecule-details h2 {
+         font-size: 2rem;
+     }
+
+     #molecule-details .formula {
+         font-size: 2.5rem;
+     }
+ }

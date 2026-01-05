@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Precision AR Chemistry</title>
+
+    <!-- Three.js & MediaPipe -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div id="loader">
+        <h1>⚛️ PRECISION AR CHEMISTRY</h1>
+        <div class="loader-spinner"></div>
+        <p>Initializing Hand Tracking...</p>
+        <p style="font-size: 0.9rem; opacity: 0.6;">Please Allow Camera Access</p>
+    </div>
+
+    <video id="webcam" playsinline></video>
+    <div id="canvas-container"></div>
+    <div id="hand-cursor"></div>
+
+    <div id="table-wrapper">
+        <div id="table-title">⚛️ PERIODIC TABLE OF ELEMENTS</div>
+        <div id="periodic-grid">
+            <!-- JS will inject 118 elements here -->
+        </div>
+    </div>
+
+    <div id="mixing-zone">
+        <div id="mixing-zone-title">🧪 MIXING CHAMBER</div>
+        <div id="mix-list">Empty</div>
+        <div id="reaction-msg">REACTION SUCCESS!</div>
+        <div id="mix-instructions">
+            Pinch & Drag element<br>
+            Drop here to Mix<br>
+            👍 Thumbs Up to Submit<br>
+            Open Palm 🖐 to Reset
+        </div>
+    </div>
+
+    <div id="gesture-hints">
+        <div style="font-weight: bold; margin-bottom: 10px; font-size: 1rem;">✋ Gestures:</div>
+        <div class="gesture-item">🤌 Pinch → Grab</div>
+        <div class="gesture-item">👍 Thumbs Up → Submit</div>
+        <div class="gesture-item">✌️ Peace Sign → Close Output</div>
+        <div class="gesture-item">🖐️ Open Palm → Reset</div>
+    </div>
+
+    <div id="output-mode">
+        <div id="molecule-details">
+            <h2>Reaction Result</h2>
+            <div class="formula" id="output-formula">H₂O</div>
+            <div class="properties" id="output-properties">
+                <div class="property-row">
+                    <span>Name:</span>
+                    <span id="prop-name">Water</span>
+                </div>
+                <div class="property-row">
+                    <span>Type:</span>
+                    <span id="prop-type">Compound</span>
+                </div>
+                <div class="property-row">
+                    <span>State:</span>
+                    <span id="prop-state">Liquid</span>
+                </div>
+                <div class="property-row">
+                    <span>Elements Used:</span>
+                    <span id="prop-elements">H, H, O</span>
+                </div>
+            </div>
+        </div>
+        <div id="exit-hint">✌️ Peace Sign to Close</div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
