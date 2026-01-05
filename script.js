@@ -91,6 +91,8 @@ let isPalmOpen = false;
 let grabbedAtom = null; // 3D Object
 let potentialTarget = null; // HTML Element under cursor
 let mixingChamber = [];
+let isThumbsUp = false;
+let isPeaceSign = false;
 
 // --- 5. LOGIC: SPAWN ATOM ---
 function spawn3DAtom(symbol, screenX, screenY) {
@@ -155,10 +157,33 @@ function onResults(results) {
     const pinky = lm[20];
     const newOpen = !newPinch && pinky.y < lm[18].y;
 
-    handleInteractions(newPinch, newOpen);
+    // 4. Thumbs Up Detection (Submit equation)
+    const middle = lm[12];
+    const ring = lm[16];
+    const thumbUp = thumb.y < index.y && middle.y > index.y && ring.y > index.y && pinky.y > index.y;
+
+    // 5. Peace Sign Detection (Exit output mode)
+    const peaceSign = index.y < middle.y && middle.y < 0.6 && ring.y > 0.7 && pinky.y > 0.7;
+
+    handleInteractions(newPinch, newOpen, thumbUp, peaceSign);
 }
 
-function handleInteractions(newPinch, newOpen) {
+function handleInteractions(newPinch, newOpen, thumbUp, peaceSign) {
+    // PEACE SIGN - Exit output mode
+    if (peaceSign && !isPeaceSign) {
+        const outputMode = document.getElementById('output-mode');
+        if (outputMode.classList.contains('active')) {
+            exitOutputMode();
+        }
+    }
+    isPeaceSign = peaceSign;
+
+    // THUMBS UP - Submit equation for reaction
+    if (thumbUp && !isThumbsUp && mixingChamber.length > 0) {
+        checkAndDisplayReaction();
+    }
+    isThumbsUp = thumbUp;
+
     // A. FIND UI ELEMENT UNDER CURSOR (ONLY IF NOT ALREADY DRAGGING)
     // Use elementFromPoint to find the HTML card
     let foundCard = null;
@@ -262,7 +287,81 @@ function updateMixUI() {
         list.innerHTML = mixingChamber.join(" + ");
     }
 
-    checkRecipes();
+    // Don't auto-check recipes, wait for thumbs up gesture
+}
+
+// Database of molecule properties
+const MOLECULE_DATA = {
+    "HHO": { name: "Water", formula: "H₂O", type: "Compound", state: "Liquid", color: 0x00aaff, emoji: "💧" },
+    "ClNa": { name: "Salt", formula: "NaCl", type: "Ionic Compound", state: "Solid", color: 0xffffff, emoji: "🧂" },
+    "COO": { name: "Carbon Dioxide", formula: "CO₂", type: "Compound", state: "Gas", color: 0x888888, emoji: "☁️" },
+    "ClH": { name: "Hydrochloric Acid", formula: "HCl", type: "Acid", state: "Aqueous", color: 0xff6666, emoji: "⚠️" },
+    "CCHHHO": { name: "Ethanol", formula: "C₂H₅OH", type: "Alcohol", state: "Liquid", color: 0xffcc00, emoji: "🔥" }
+};
+
+function checkAndDisplayReaction() {
+    if (mixingChamber.length === 0) return;
+
+    const sorted = [...mixingChamber].sort().join('');
+    const moleculeInfo = MOLECULE_DATA[sorted];
+
+    if (moleculeInfo) {
+        // Valid reaction found
+        showOutputMode(moleculeInfo);
+    } else {
+        // Invalid combination
+        const msg = document.getElementById('reaction-msg');
+        msg.innerText = "❌ No Valid Reaction!";
+        msg.style.display = 'block';
+        msg.style.color = '#ff0000';
+        setTimeout(() => {
+            msg.style.display = 'none';
+        }, 2000);
+    }
+}
+
+function showOutputMode(moleculeInfo) {
+    // Hide table and mixing zone
+    document.getElementById('table-wrapper').classList.add('table-hidden');
+    document.getElementById('mixing-zone').classList.add('table-hidden');
+    document.getElementById('gesture-hints').classList.add('table-hidden');
+
+    // Show output mode
+    const outputMode = document.getElementById('output-mode');
+    outputMode.classList.add('active');
+
+    // Update details
+    document.getElementById('output-formula').innerText = moleculeInfo.formula;
+    document.getElementById('prop-name').innerText = moleculeInfo.name;
+    document.getElementById('prop-type').innerText = moleculeInfo.type;
+    document.getElementById('prop-state').innerText = moleculeInfo.state;
+    document.getElementById('prop-elements').innerText = mixingChamber.join(', ');
+
+    // Create large 3D molecule at center
+    createLarge3DMolecule(moleculeInfo);
+
+    // Particle explosion
+    createParticleExplosion(moleculeInfo.color);
+}
+
+function exitOutputMode() {
+    // Remove output mode
+    document.getElementById('output-mode').classList.remove('active');
+
+    // Show table and mixing zone again
+    document.getElementById('table-wrapper').classList.remove('table-hidden');
+    document.getElementById('mixing-zone').classList.remove('table-hidden');
+    document.getElementById('gesture-hints').classList.remove('table-hidden');
+
+    // Remove large 3D molecule
+    scene.children.forEach(child => {
+        if (child.userData && child.userData.isLargeMolecule) {
+            scene.remove(child);
+        }
+    });
+
+    // Reset mixer
+    resetMixer();
 }
 
 function checkRecipes() {
@@ -354,7 +453,6 @@ function createParticleExplosion(color) {
     let f = 0;
     function anim() {
         const arr = pts.geometry.attributes.position.array;
-        const matArray = pts.material.color.array;
 
         for (let i = 0; i < count; i++) {
             arr[i * 3] += vels[i].x;
@@ -384,6 +482,111 @@ function get3DPos(sx, sy) {
     vec.unproject(camera);
     const dir = vec.sub(camera.position).normalize();
     return camera.position.clone().add(dir.multiplyScalar(5)); // Keep atoms close to camera
+}
+
+// --- CREATE LARGE 3D MOLECULE FOR OUTPUT MODE ---
+function createLarge3DMolecule(moleculeInfo) {
+    const moleculeGroup = new THREE.Group();
+    moleculeGroup.userData.isLargeMolecule = true;
+
+    // Create multiple spheres for atoms
+    const atomCount = moleculeInfo.formula.length <= 4 ? 2 : 3;
+    const spheres = [];
+
+    for (let i = 0; i < atomCount; i++) {
+        const geo = new THREE.SphereGeometry(1.2, 32, 32);
+        const mat = new THREE.MeshPhongMaterial({
+            color: moleculeInfo.color,
+            shininess: 100,
+            emissive: moleculeInfo.color,
+            emissiveIntensity: 0.6,
+            transparent: true,
+            opacity: 0.95
+        });
+        const sphere = new THREE.Mesh(geo, mat);
+
+        // Position atoms in a pattern
+        const angle = (i / atomCount) * Math.PI * 2;
+        sphere.position.x = Math.cos(angle) * 2;
+        sphere.position.y = Math.sin(angle) * 2;
+
+        moleculeGroup.add(sphere);
+        spheres.push(sphere);
+    }
+
+    // Add connecting bonds (cylinders)
+    for (let i = 0; i < atomCount; i++) {
+        const nextIndex = (i + 1) % atomCount;
+        const start = spheres[i].position;
+        const end = spheres[nextIndex].position;
+
+        const direction = new THREE.Vector3().subVectors(end, start);
+        const bondLength = direction.length();
+        const bondGeo = new THREE.CylinderGeometry(0.1, 0.1, bondLength, 8);
+        const bondMat = new THREE.MeshPhongMaterial({ color: 0xcccccc, emissive: 0x444444 });
+        const bond = new THREE.Mesh(bondGeo, bondMat);
+
+        bond.position.copy(start).add(direction.multiplyScalar(0.5));
+        bond.quaternion.setFromUnitVectors(
+            new THREE.Vector3(0, 1, 0),
+            direction.normalize()
+        );
+
+        moleculeGroup.add(bond);
+    }
+
+    // Add emoji sprite
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 256;
+    canvas.height = 256;
+    ctx.font = "180px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(moleculeInfo.emoji, 128, 128);
+
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(canvas),
+        transparent: true
+    }));
+    sprite.scale.set(3, 3, 1);
+    sprite.position.z = 3;
+    moleculeGroup.add(sprite);
+
+    // Position at center of screen in 3D space
+    moleculeGroup.position.set(0, 0, 3);
+
+    // Add complex animation
+    let rotation = 0;
+    let scale = 1;
+    let scaleDirection = 1;
+
+    function animateLargeMolecule() {
+        if (!scene.children.includes(moleculeGroup)) return;
+
+        // Rotate
+        rotation += 0.02;
+        moleculeGroup.rotation.y = rotation;
+        moleculeGroup.rotation.x = Math.sin(rotation * 0.5) * 0.3;
+
+        // Pulsing scale
+        scale += 0.005 * scaleDirection;
+        if (scale >= 1.3) scaleDirection = -1;
+        if (scale <= 0.9) scaleDirection = 1;
+        moleculeGroup.scale.set(scale, scale, scale);
+
+        // Individual atom rotation
+        spheres.forEach((sphere) => {
+            sphere.rotation.z += 0.03;
+        });
+
+        requestAnimationFrame(animateLargeMolecule);
+    }
+
+    scene.add(moleculeGroup);
+    animateLargeMolecule();
+
+    return moleculeGroup;
 }
 
 // --- CREATE 3D MOLECULE VISUALIZATION ---
